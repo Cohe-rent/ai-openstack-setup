@@ -3,11 +3,16 @@
 This setup was AI-generated using OpenRouter and the meta-llama/llama-3-8b-instruct model.
 
 ```
-Here is a basic Terraform configuration to deploy OpenStack infrastructure using DevStack for local development:
+Here is a basic Terraform configuration to deploy OpenStack infrastructure using devstack for local development:
 ```
 # File: main.tf
+provider "local" {
+  # No need to configure
+}
 
-provider "null" {}
+provider "null" {
+  # No need to configure
+}
 
 resource "null_resource" "devstack" {
   provisioner "local-exec" {
@@ -15,40 +20,54 @@ resource "null_resource" "devstack" {
   }
 }
 
-resource "null_resource" "configure_devstack" {
+resource "null_resource" "localconf" {
   provisioner "local-exec" {
-    command = "cd devstack && cp local.conf.sample local.conf && echo 'LOCAL_DB=True' >> local.conf"
+    command = "cp devstack/local.conf devstack/local.conf.default"
+  }
+  provisioner "local-exec" {
+    command = "echo \"DEFAULT_octavia_enable=True\" >> devstack/local.conf"
+    depends_on = [null_resource.devstack]
+  }
+  provisioner "local-exec" {
+    command = "echo \"DEFAULT_neutron_plugin_ml2_cisco_n3k=True\" >> devstack/local.conf"
+    depends_on = [null_resource.devstack]
+  }
+  provisioner "local-exec" {
+    command = "echo \"DEFAULT_neutron_plugin_ovs=True\" >> devstack/local.conf"
+    depends_on = [null_resource.devstack]
+  }
+  provisioner "local-exec" {
+    command = "echo \"enable_service s-proxy\" >> devstack/local.conf"
+    depends_on = [null_resource.devstack]
+  }
+  provisioner "local-exec" {
+    command = "echo \"enable_service s-object\" >> devstack/local.conf"
+    depends_on = [null_resource.devstack]
   }
 }
 
-resource "null_resource" "install_devstack" {
+resource "null_resource" "installer" {
   provisioner "local-exec" {
     command = "cd devstack &&./stack.sh"
+    depends_on = [null_resource.localconf]
   }
 }
-
-output "devstack_url" {
-  value = "http://localhost:8080"
-}
 ```
-And here is a shell script to set up your environment:
+And here is a shell script to setup the environment and run the Terraform configuration:
 ```
-# File: setup.sh
-
 #!/bin/bash
 
-# Clone DevStack repository
+# Clone the DevStack repository
 git clone https://opendev.org/openstack-devstack.git devstack
 
-# Configure local.conf with minimal settings
-cd devstack
-cp local.conf.sample local.conf
-echo 'LOCAL_DB=True' >> local.conf
+# Run Terraform
+terraform init
+terraform apply
 
-# Install DevStack
-./stack.sh
+# Run the DevStack installer
+cd devstack &&./stack.sh
 ```
-Make sure to make the `setup.sh` file executable by running `chmod +x setup.sh`. Then, you can run the script by executing `./setup.sh`. This will clone the DevStack repository, configure the `local.conf` file, and install DevStack.
+Save the Terraform configuration in a file named `main.tf`, and the shell script in a file named `setup.sh`. Then, run the shell script to setup the environment and deploy OpenStack infrastructure using devstack.
 
-After running the script, you can access your OpenStack environment by visiting `http://localhost:8080` in your web browser.
+Note: Make sure to adjust the `local.conf` settings according to your specific requirements. This configuration is minimal and might not work as-is for your environment.
 ```
