@@ -1,0 +1,41 @@
+version: '3'
+services:
+  control:
+    image: os/openstack:stein
+    ports:
+      - "5000:5000"
+    environment:
+      - OS_AUTH_URL=http://control:5000/v3
+      - OS_USERNAME=admin
+      - OS_PASSWORD=password
+      - OS_TENANT_NAME=admin
+      - OS_REGION_NAME=RegionOne
+    volumes:
+      -./openstack/etc/openstack.conf:/etc/openstack/openstack.conf
+      -./openstack/logs:/var/log/openstack
+    depends_on:
+      - rabbitmq
+      - mysql
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+    volumes:
+      -./rabbitmq/data:/var/lib/rabbitmq
+
+  mysql:
+    image: mysql:5.7
+    environment:
+      - MYSQL_ROOT_PASSWORD=password
+      - MYSQL_DATABASE=openstack
+      - MYSQL_USER=openstack
+      - MYSQL_PASSWORD=password
+    volumes:
+      -./mysql/data:/var/lib/mysql
+
+volumes:
+  openstack-etcd:
+    driver: local
+  openstack-db:
+    driver: local

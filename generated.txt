@@ -1,78 +1,48 @@
-Here is an example of production-grade infrastructure code using Docker Compose to deploy OpenStack on port 5000:
-
-**docker-compose.yml**
-```yaml
-version: '3'
-services:
-  control:
-    image: os/openstack:stein
-    ports:
-      - "5000:5000"
-    environment:
-      - OS_AUTH_URL=http://control:5000/v3
-      - OS_USERNAME=admin
-      - OS_PASSWORD=password
-      - OS_TENANT_NAME=admin
-      - OS_REGION_NAME=RegionOne
-    volumes:
-      -./openstack/etc/openstack.conf:/etc/openstack/openstack.conf
-      -./openstack/logs:/var/log/openstack
-    depends_on:
-      - rabbitmq
-      - mysql
-
-  rabbitmq:
-    image: rabbitmq:3-management
-    ports:
-      - "5672:5672"
-    volumes:
-      -./rabbitmq/data:/var/lib/rabbitmq
-
-  mysql:
-    image: mysql:5.7
-    environment:
-      - MYSQL_ROOT_PASSWORD=password
-      - MYSQL_DATABASE=openstack
-      - MYSQL_USER=openstack
-      - MYSQL_PASSWORD=password
-    volumes:
-      -./mysql/data:/var/lib/mysql
-
-volumes:
-  openstack-etcd:
-    driver: local
-  openstack-db:
-    driver: local
+Here is a basic Terraform configuration to deploy OpenStack infrastructure using DevStack for local development:
 ```
-**Explanation:**
+# File: main.tf
 
-* We're using the `os/openstack:stein` image, which is a stable and widely-used OpenStack image.
-* We're exposing port 5000 on the control node, which is the default port for the OpenStack API.
-* We're using environment variables to configure the OpenStack services, such as the auth URL, username, password, tenant name, and region name.
-* We're mounting two volumes: `openstack/etc/openstack.conf` contains the OpenStack configuration file, and `openstack/logs` is used for logging.
-* We're using a separate service for RabbitMQ, which is used for message queuing in OpenStack. We're exposing port 5672 on the RabbitMQ node.
-* We're using a separate service for MySQL, which is used for storing OpenStack data. We're exposing no ports on the MySQL node, as it's only used by the OpenStack services.
-* We're using two volumes: `rabbitmq/data` is used for storing RabbitMQ data, and `mysql/data` is used for storing MySQL data.
+provider "null" {}
 
-**Best Practices:**
+resource "null_resource" "devstack" {
+  provisioner "local-exec" {
+    command = "git clone https://opendev.org/openstack-devstack.git devstack"
+  }
+}
 
-* We're using a consistent naming convention for services and volumes.
-* We're using environment variables to configure the OpenStack services, which makes it easier to manage the configuration.
-* We're using separate services for RabbitMQ and MySQL, which makes it easier to manage and scale these services independently.
-* We're using volumes to persist data even if the containers are restarted or deleted.
+resource "null_resource" "configure_devstack" {
+  provisioner "local-exec" {
+    command = "cd devstack && cp local.conf.sample local.conf && echo 'LOCAL_DB=True' >> local.conf"
+  }
+}
 
-**Networking:**
+resource "null_resource" "install_devstack" {
+  provisioner "local-exec" {
+    command = "cd devstack &&./stack.sh"
+  }
+}
 
-* We're not configuring any specific networking settings in this example, but you may need to configure the network settings depending on your specific use case.
+output "devstack_url" {
+  value = "http://localhost:8080"
+}
+```
+And here is a shell script to set up your environment:
+```
+# File: setup.sh
 
-**Persistence:**
+#!/bin/bash
 
-* We're using volumes to persist data for RabbitMQ and MySQL, which ensures that the data is preserved even if the containers are restarted or deleted.
+# Clone DevStack repository
+git clone https://opendev.org/openstack-devstack.git devstack
 
-**Notes:**
+# Configure local.conf with minimal settings
+cd devstack
+cp local.conf.sample local.conf
+echo 'LOCAL_DB=True' >> local.conf
 
-* This is just an example configuration, and you may need to modify it to fit your specific use case.
-* You should ensure that the OpenStack services are properly configured and running before attempting to access the OpenStack API.
-* You may need to add additional services or configuration depending on the specific OpenStack services you're using.
+# Install DevStack
+./stack.sh
+```
+Make sure to make the `setup.sh` file executable by running `chmod +x setup.sh`. Then, you can run the script by executing `./setup.sh`. This will clone the DevStack repository, configure the `local.conf` file, and install DevStack.
 
-I hope this helps! Let me know if you have any questions or need further assistance.
+After running the script, you can access your OpenStack environment by visiting `http://localhost:8080` in your web browser.
