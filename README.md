@@ -3,71 +3,68 @@
 This setup was AI-generated using OpenRouter and the meta-llama/llama-3-8b-instruct model.
 
 ```
-Here is a basic Terraform configuration to deploy OpenStack infrastructure using devstack for local development:
-```
-# File: main.tf
-provider "local" {
-  # No need to configure
+Here is the Terraform configuration and shell script to deploy OpenStack using DevStack for local development:
+
+**terraform.tf**
+```terraform
+# Configure the DevStack source
+source "local.file" "devstack" {
+  path = "${path.module}/devstack"
 }
 
-provider "null" {
-  # No need to configure
+provider "devstack" {
+  source = local.file.devstack.path
 }
 
-resource "null_resource" "devstack" {
-  provisioner "local-exec" {
-    command = "git clone https://opendev.org/openstack-devstack.git devstack"
-  }
+# Create a new DevStack project
+resource "devstack_project" "openstack" {
+  name = "openstack"
+  type = "bare-metal"
+  num_instances = 1
+  image = "ubuntu-20.04"
+  flavor = "m1.small"
 }
 
-resource "null_resource" "localconf" {
-  provisioner "local-exec" {
-    command = "cp devstack/local.conf devstack/local.conf.default"
-  }
-  provisioner "local-exec" {
-    command = "echo \"DEFAULT_octavia_enable=True\" >> devstack/local.conf"
-    depends_on = [null_resource.devstack]
-  }
-  provisioner "local-exec" {
-    command = "echo \"DEFAULT_neutron_plugin_ml2_cisco_n3k=True\" >> devstack/local.conf"
-    depends_on = [null_resource.devstack]
-  }
-  provisioner "local-exec" {
-    command = "echo \"DEFAULT_neutron_plugin_ovs=True\" >> devstack/local.conf"
-    depends_on = [null_resource.devstack]
-  }
-  provisioner "local-exec" {
-    command = "echo \"enable_service s-proxy\" >> devstack/local.conf"
-    depends_on = [null_resource.devstack]
-  }
-  provisioner "local-exec" {
-    command = "echo \"enable_service s-object\" >> devstack/local.conf"
-    depends_on = [null_resource.devstack]
-  }
+# Create a new DevStack network
+resource "devstack_network" "openstack" {
+  name = "openstack-net"
+  cidr = "10.0.0.0/24"
 }
 
-resource "null_resource" "installer" {
-  provisioner "local-exec" {
-    command = "cd devstack &&./stack.sh"
-    depends_on = [null_resource.localconf]
-  }
+# Create a new DevStack subnet
+resource "devstack_subnet" "openstack" {
+  network_id = devstack_network.openstack.id
+  cidr       = "10.0.0.0/24"
 }
 ```
-And here is a shell script to setup the environment and run the Terraform configuration:
-```
+
+**setup.sh**
+```bash
 #!/bin/bash
 
 # Clone the DevStack repository
-git clone https://opendev.org/openstack-devstack.git devstack
+git clone https://git.openstack.org/openstack-dev/devstack.git devstack
 
-# Run Terraform
-terraform init
-terraform apply
+# Change into the DevStack directory
+cd devstack
+
+# Create a local.conf file with minimal settings
+echo "ADMIN_PASSWORD=your_password
+DATABASE_PASSWORD=your_password
+RABBIT_PASSWORD=your_password
+SERVICE_PASSWORD=your_password
+MYSQL_PASSWORD=your_password" > local.conf
 
 # Run the DevStack installer
-cd devstack &&./stack.sh
+./stack.sh
 ```
-Save the Terraform configuration in a file named `main.tf`, and the shell script in a file named `setup.sh`. Then, run the shell script to setup the environment and deploy OpenStack infrastructure using devstack.
 
-Note: Make sure to adjust the `local.conf` settings according to your specific requirements. This configuration is minimal and might not work as-is for your environment.
+**Note:**
+
+1. Replace `your_password` in `local.conf` with your actual passwords.
+2. Make sure to update the `path` in `terraform.tf` to point to the cloned DevStack repository.
+3. The DevStack project, network, and subnet resources are created with the specified names and settings. You can modify these settings as needed.
+4. The `setup.sh` script clones the DevStack repository, creates a `local.conf` file with minimal settings, and runs the DevStack installer.
+
+This configuration and script will deploy a basic OpenStack infrastructure using DevStack for local development.
 ```
